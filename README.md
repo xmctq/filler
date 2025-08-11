@@ -15,7 +15,9 @@ docker run -v "D:\RebootFiles\Reboot-Projects\15-filler\filler\docker_image\solu
 This includes the files I have in the
 
 
-TO RUN MY CODE: ./linux_game_engine -f maps/map01 -p1 solution/slayer/target/release/slayer -p2 linux_robots/bender
+TO RUN MY CODE: 
+./linux_game_engine -f maps/map01 -p1 solution/slayer/target/release/slayer -p2 linux_robots/bender
+./linux_game_engine -f maps/map01 -p1 linux_robots/bender -p2 solution/slayer/target/release/slayer
 
 1. Make your changes in the solution/ folder on your host machine
 2. Enter the running container (if you're still in it) or start a new one:
