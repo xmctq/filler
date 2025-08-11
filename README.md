@@ -9,8 +9,13 @@ FOR THE DOCKER:
 docker build -t filler .
 docker run -v "$(pwd)/solution":/filler/solution -it filler
 
+EXAMPLE ON MY DEVICE: 
+docker run -v "D:\RebootFiles\Reboot-Projects\15-filler\filler\docker_image\solution:/filler/solution" -it filler
 
-TO RUN MY CODE: ./linux_game_engine -f maps/map01 -p1 solution/slayer/target/release/slayer -p2 linux_robots/terminator
+This includes the files I have in the
+
+
+TO RUN MY CODE: ./linux_game_engine -f maps/map01 -p1 solution/slayer/target/release/slayer -p2 linux_robots/bender
 
 1. Make your changes in the solution/ folder on your host machine
 2. Enter the running container (if you're still in it) or start a new one:
@@ -24,4 +29,5 @@ gcc slayer.c -o slayer
 chmod +x slayer
 
 4. Test it
-./linux_game_engine -f maps/map01 -p1 solution/slayer/target/release/slayer -p2 linux_robots/terminator
+
+./linux_game_engine -f maps/map01 -p1 linux_robots/terminator -p2 solution/slayer/target/release/slayer

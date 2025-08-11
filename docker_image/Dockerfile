@@ -1,4 +1,4 @@
-FROM rust:1.63-buster
+FROM rust:latest
 
 COPY ./maps			        /filler/maps
 COPY ./linux_robots		    /filler/linux_robots
