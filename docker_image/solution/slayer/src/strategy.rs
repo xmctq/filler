@@ -78,6 +78,7 @@ fn is_valid_placement(game: &GameState, offset_x: usize, offset_y: usize) -> boo
     overlap_count == 1
 }
 
+// The brain of the bot
 fn evaluate_position_improved(game: &GameState, offset_x: usize, offset_y: usize) -> i32 {
     let mut score = 0;
     let map_height = game.map.len() as i32;
@@ -127,48 +128,7 @@ fn evaluate_position_improved(game: &GameState, offset_x: usize, offset_y: usize
     if game_progress < 0.4 && is_too_close_to_edge(&piece_positions, map_width as usize, map_height as usize) {
         score -= 25;
     }
-    
     score
-}
-
-fn get_piece_positions(game: &GameState, offset_x: usize, offset_y: usize) -> Vec<(usize, usize)> {
-    let mut positions = Vec::new();
-    for dy in 0..game.piece.len() {
-        for dx in 0..game.piece[0].len() {
-            if game.piece[dy][dx] != '.' {
-                positions.push((offset_x + dx, offset_y + dy));
-            }
-        }
-    }
-    positions
-}
-
-fn count_territories(game: &GameState) -> (i32, i32) {
-    let mut our_count = 0;
-    let mut enemy_count = 0;
-
-    for row in &game.map {
-        for &cell in row {
-            if cell == game.player_char || cell == game.player_last_char {
-                our_count += 1;
-            } else if cell == game.enemy_char || cell == game.enemy_last_char {
-                enemy_count += 1;
-            }
-        }
-    }
-    (our_count, enemy_count)
-}
-
-fn count_empty_cells(game: &GameState) -> i32 {
-    let mut count = 0;
-    for row in &game.map {
-        for &cell in row {
-            if cell == '.' {
-                count += 1;
-            }
-        }
-    }
-    count
 }
 
 fn evaluate_early_game(game: &GameState, positions: &[(usize, usize)], map_width: i32, map_height: i32) -> i32 {
@@ -176,13 +136,13 @@ fn evaluate_early_game(game: &GameState, positions: &[(usize, usize)], map_width
     let center_x = map_width / 2;
     let center_y = map_height / 2;
     
-    // More aggressive early expansion, less center bias
+    // More aggressive early expansion, less center bias (multiplyed by 1 at the moment - which is nothing)
     for &(x, y) in positions {
         let distance_from_center = (x as i32 - center_x).abs() + (y as i32 - center_y).abs();
-        score -= distance_from_center * 1; // Reduced penalty
+        score -= distance_from_center * 1; // The closer to the center, the better  
     }
     
-    // Bonus for creating large connected regions
+    // Bonus for creating large connected regions - staying close to each other and blocking enemy
     score += calculate_region_size_bonus(game, positions) * 5;
     
     score
@@ -236,9 +196,51 @@ fn evaluate_balanced_play(game: &GameState, positions: &[(usize, usize)], our_te
         let min_enemy_distance = min_distance_to_enemy_territory(game, positions);
         score += (20 - min_enemy_distance) * 4;
     }
-    
     score
 }
+
+// ---------------------------------HELPER FUNCTIONS---------------------------------
+
+fn get_piece_positions(game: &GameState, offset_x: usize, offset_y: usize) -> Vec<(usize, usize)> {
+    let mut positions = Vec::new();
+    for dy in 0..game.piece.len() {
+        for dx in 0..game.piece[0].len() {
+            if game.piece[dy][dx] != '.' {
+                positions.push((offset_x + dx, offset_y + dy));
+            }
+        }
+    }
+    positions
+}
+
+fn count_territories(game: &GameState) -> (i32, i32) {
+    let mut our_count = 0;
+    let mut enemy_count = 0;
+
+    for row in &game.map {
+        for &cell in row {
+            if cell == game.player_char || cell == game.player_last_char {
+                our_count += 1;
+            } else if cell == game.enemy_char || cell == game.enemy_last_char {
+                enemy_count += 1;
+            }
+        }
+    }
+    (our_count, enemy_count)
+}
+
+fn count_empty_cells(game: &GameState) -> i32 {
+    let mut count = 0;
+    for row in &game.map {
+        for &cell in row {
+            if cell == '.' {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 
 fn calculate_expansion_potential(positions: &[(usize, usize)], game: &GameState) -> i32 {
     let mut potential = 0;
@@ -274,6 +276,7 @@ fn calculate_blocking_value(game: &GameState, positions: &[(usize, usize)]) -> i
         let mut enemy_adjacent = 0;
         let mut empty_behind_enemy = 0;
         
+        // 7*7 grid around the piece
         for dx in -3..=3 {  
             for dy in -3..=3 {
                 let nx = x as i32 + dx;
@@ -282,12 +285,13 @@ fn calculate_blocking_value(game: &GameState, positions: &[(usize, usize)]) -> i
                 if nx >= 0 && ny >= 0 && 
                    (nx as usize) < game.map[0].len() && 
                    (ny as usize) < game.map.len() {
+
                     let cell = game.map[ny as usize][nx as usize];
                     
                     if cell == game.enemy_char || cell == game.enemy_last_char {
                         enemy_adjacent += 1;
                         
-                        // Check for empty space behind enemy (what we're blocking)
+                        // Check for empty space behind enemy (what we're blocking) - 3*3 around each enemy cell
                         for dx2 in -1..=1 {
                             for dy2 in -1..=1 {
                                 let nx2 = nx + dx2;
@@ -306,10 +310,8 @@ fn calculate_blocking_value(game: &GameState, positions: &[(usize, usize)]) -> i
                 }
             }
         }
-        
         blocking_value += enemy_adjacent * (1 + empty_behind_enemy);
     }
-    
     blocking_value
 }
 
@@ -420,21 +422,25 @@ fn calculate_safe_expansion_bonus(game: &GameState, positions: &[(usize, usize)]
 }
 
 fn calculate_region_size_bonus(game: &GameState, positions: &[(usize, usize)]) -> i32 {
-    // Simplified: bonus for placing pieces that connect to existing large regions
+    
     let mut bonus = 0;
     
+    // Loop through all positions of the piece
     for &(x, y) in positions {
         let mut connected_size = 0;
         
-        // Count connected friendly territory (simplified BFS)
+        // Count connected friendly territory (simplified BFS) - It creates like a grid around the piece 
         for dx in -2..=2 {
             for dy in -2..=2 {
                 let nx = x as i32 + dx;
                 let ny = y as i32 + dy;
                 
+                // Check bounds (Valdation)
                 if nx >= 0 && ny >= 0 && 
                    (nx as usize) < game.map[0].len() && 
                    (ny as usize) < game.map.len() {
+
+                    // Check if it's a friendly cell and count it
                     let cell = game.map[ny as usize][nx as usize];
                     if cell == game.player_char || cell == game.player_last_char {
                         connected_size += 1;
@@ -442,10 +448,8 @@ fn calculate_region_size_bonus(game: &GameState, positions: &[(usize, usize)]) -
                 }
             }
         }
-        
         bonus += connected_size / 3; // Bonus for connecting to large regions
     }
-    
     bonus
 }
 
